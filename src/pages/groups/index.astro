@@ -1,0 +1,112 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Arrow from '../../components/Arrow.astro';
+import { days, groupTypes, label, lifeStages, statuses } from '../../lib/group';
+import { formatDate } from '../../lib/resource';
+import { groupsSnapshot } from '../../lib/groups';
+const { groups, isDraft } = await groupsSnapshot;
+const areas = [...new Set(groups.map(g => g.area))].sort();
+const usedDays = days.filter(day => groups.some(g => g.day === day));
+const usedTypes = groupTypes.filter(type => groups.some(g => g.type === type.id));
+const usedStages = lifeStages.filter(stage => groups.some(g => g.lifeStages.includes(stage.id)));
+const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+---
+<Layout title="Find a group" description="Find a City Group, Collective, or class at Golden City Church by day, area, and life stage.">
+  {isDraft && <div class="preview-notice finder-draft">Draft group finder <span aria-hidden="true">·</span> Showing the current Open Groups page for review. Live cards will come from Sanity.</div>}
+  <section class="hero wrap finder-hero" aria-labelledby="finder-heading">
+    <div class="hero-copy">
+      <p class="eyebrow breadcrumb"><a href="https://www.goldencity.church/groups">Golden City Groups</a><span aria-hidden="true">/</span> Open groups</p>
+      <h1 id="finder-heading">Find your <span>people.</span></h1>
+      <p class="hero-description">Pick a day, an area, or a season of life to see the groups that fit. Exact meeting locations are shared privately when you join.</p>
+    </div>
+  </section>
+
+  <section class="finder wrap" aria-label="Group finder">
+    <form class="finder-filters" id="finder-filters" hidden>
+      <div class="finder-field">
+        <label for="filter-day">Day</label>
+        <select id="filter-day" name="day"><option value="">Any day</option>{usedDays.map(day => <option value={day}>{day}</option>)}</select>
+      </div>
+      <div class="finder-field">
+        <label for="filter-area">Area</label>
+        <select id="filter-area" name="area"><option value="">Any area</option>{areas.map(area => <option value={slugify(area)}>{area}</option>)}</select>
+      </div>
+      <div class="finder-field">
+        <label for="filter-type">Type</label>
+        <select id="filter-type" name="type"><option value="">Any type</option>{usedTypes.map(type => <option value={type.id}>{type.title}</option>)}</select>
+      </div>
+      <div class="finder-field">
+        <label for="filter-stage">Life stage</label>
+        <select id="filter-stage" name="stage"><option value="">Anyone</option>{usedStages.map(stage => <option value={stage.id}>{stage.title}</option>)}</select>
+      </div>
+      <button type="reset" class="finder-reset">Clear</button>
+    </form>
+    <p class="finder-count" id="finder-count" aria-live="polite">{groups.length} {groups.length === 1 ? 'group' : 'groups'}</p>
+
+    {groups.length ? <ul class="group-grid" id="group-grid">
+      {groups.map(group => {
+        const open = group.status === 'open';
+        return <li class:list={['group-card', { 'is-paused': !open }]} data-day={group.day} data-area={slugify(group.area)} data-type={group.type} data-stages={group.lifeStages.join(' ')}>
+          <article>
+            <p class="eyebrow">{label(groupTypes, group.type)}</p>
+            <h2>{group.name}</h2>
+            <p class="group-leaders">{group.leaders}</p>
+            {!open && <p class="group-status">{group.statusNote || label(statuses, group.status)}</p>}
+            <dl class="group-meta">
+              <div><dt>When</dt><dd>{group.day}s · {group.rhythm} · {group.time}</dd></div>
+              <div><dt>Where</dt><dd>{group.area}{group.areaDetail && ` (${group.areaDetail})`}</dd></div>
+              <div><dt>For</dt><dd>{group.ages || group.lifeStages.map(id => label(lifeStages, id)).join(', ')}</dd></div>
+              {group.startDate && open && <div><dt>Started</dt><dd>{formatDate(group.startDate)}</dd></div>}
+            </dl>
+            <details class="group-details">
+              <summary>About this group</summary>
+              <p>{group.description}</p>
+            </details>
+            {open
+              ? <a class="button group-join" href={group.joinUrl} target="_blank" rel="noopener">Join group<span class="sr-only"> — {group.name} on Church Center (opens in a new tab)</span><Arrow diagonal /></a>
+              : <a class="group-join is-quiet" href={group.joinUrl} target="_blank" rel="noopener">{group.statusNote || label(statuses, group.status)}<span class="sr-only"> — {group.name} on Church Center (opens in a new tab)</span></a>}
+          </article>
+        </li>;
+      })}
+    </ul> : <p class="finder-empty">No open groups are listed right now. <a href="https://www.goldencity.church/contact">Get in touch</a> and we’ll help you find a place.</p>}
+    <p class="finder-empty" id="finder-none" hidden>No groups match those filters yet. Try another day or area, or <a href="https://www.goldencity.church/contact">get in touch</a> and we’ll help you find a group.</p>
+    <p class="finder-help">Not sure where to start? <a href="https://www.goldencity.church/contact">Get in touch</a> and we’ll help you find a group that fits. Want to lead? <a href="https://goldencitychurchco.churchcenter.com/people/forms/1277943" target="_blank" rel="noopener">Explore leading</a>.</p>
+  </section>
+</Layout>
+<script>
+  const form = document.getElementById('finder-filters') as HTMLFormElement | null;
+  const cards = [...document.querySelectorAll<HTMLElement>('.group-card')];
+  const count = document.getElementById('finder-count');
+  const none = document.getElementById('finder-none');
+  if (form && cards.length) {
+    form.hidden = false;
+    const fields = ['day', 'area', 'type', 'stage'] as const;
+    const params = new URLSearchParams(window.location.search);
+    for (const name of fields) {
+      const select = form.elements.namedItem(name) as HTMLSelectElement;
+      const value = params.get(name);
+      if (value && [...select.options].some(o => o.value === value)) select.value = value;
+    }
+    const apply = () => {
+      const chosen = Object.fromEntries(fields.map(name => [name, (form.elements.namedItem(name) as HTMLSelectElement).value]));
+      let shown = 0;
+      for (const card of cards) {
+        const match = (!chosen.day || card.dataset.day === chosen.day)
+          && (!chosen.area || card.dataset.area === chosen.area)
+          && (!chosen.type || card.dataset.type === chosen.type)
+          && (!chosen.stage || (card.dataset.stages ?? '').split(' ').includes(chosen.stage));
+        card.hidden = !match;
+        if (match) shown++;
+      }
+      if (count) count.textContent = `${shown} ${shown === 1 ? 'group' : 'groups'}`;
+      if (none) none.hidden = shown > 0;
+      const next = new URLSearchParams();
+      for (const name of fields) if (chosen[name]) next.set(name, chosen[name]);
+      const query = next.toString();
+      history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+    };
+    form.addEventListener('change', apply);
+    form.addEventListener('reset', () => setTimeout(apply));
+    apply();
+  }
+</script>

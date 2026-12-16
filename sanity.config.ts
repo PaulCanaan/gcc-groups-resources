@@ -1,6 +1,7 @@
 import { defineConfig } from 'sanity';
 import { structureTool } from 'sanity/structure';
 import { resource } from './sanity/resource';
+import { group } from './sanity/group';
 
 const projectId = process.env.SANITY_STUDIO_PROJECT_ID;
 const dataset = process.env.SANITY_STUDIO_DATASET;
@@ -10,5 +11,5 @@ export default defineConfig({
   name: 'gcc-groups-resources', title: 'Golden City Groups · Resources',
   projectId, dataset,
   plugins: [structureTool()],
-  schema: { types: [resource] },
+  schema: { types: [resource, group] },
 });

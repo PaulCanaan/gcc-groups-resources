@@ -26,6 +26,15 @@ Each card offers two actions:
 
 The design retains Roboto, grayscale, restrained gold accents, the Groups wordmark, the official GCC skyline favicon, category icons, and a compact open Bible illustration. The illustration is hidden on phones to keep the opening compact. The footer reads: “Forge Your Faith. Find Freedom in Christ. Follow Him Fully.”
 
+## Group finder (draft)
+
+A draft group finder lives at `/groups/`. Visitors filter open groups by day, area, type, and life stage; each card links to the group's own Church Center page, where Planning Center handles the request to join.
+
+- **Editing:** each card is an **Open group** document in Sanity `1consdwv` (`sanity/group.ts`). Publish it, then rebuild, the same way as a resource. Turn off **Show in the group finder** to hide a card without deleting it.
+- **Public boundary:** rough areas only. The build rejects an area that looks like a street address and any join link outside Golden City Church Center.
+- **Draft data:** until the first groups are published in Sanity, preview builds show a labeled copy of the December 1, 2026 Open Groups page (`src/lib/group-drafts.ts`). Production builds never use it.
+- **Not yet decided:** the address (`opengroups.goldencity.church` or another), replacing `/groups/fall2026`, and the site navigation.
+
 ## Architecture and repository boundaries
 
 ```text
